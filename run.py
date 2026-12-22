@@ -18,3 +18,4 @@ if __name__ == "__main__":
     step(["pipeline/ingest.py"])
     step(["-c", DBT, "build", "--profiles-dir", ".", "--quiet"], cwd=ROOT / "dbt")
     step(["analysis/run_analysis.py"])
+    step(["pipeline/export_powerbi.py"])

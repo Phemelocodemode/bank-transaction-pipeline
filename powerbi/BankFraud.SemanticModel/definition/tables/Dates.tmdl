@@ -1,0 +1,78 @@
+table Dates
+	lineageTag: 8094d772-f79b-46f4-9303-f5dbe6d9f005
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 920abe03-0f66-4908-aa65-6b8450b0a477
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		lineageTag: 9ebc0d98-d7e1-4829-b23b-4da677648087
+		summarizeBy: none
+		sourceColumn: year
+
+	column 'Month number'
+		dataType: int64
+		isHidden
+		lineageTag: 9d384ace-6a61-446a-ae58-2ba3efefcb12
+		summarizeBy: none
+		sourceColumn: month_number
+
+	column Month
+		dataType: string
+		lineageTag: da6d24d1-4011-4ae0-9050-8f1b8afa0224
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: 'Month start'
+
+	column 'Month start'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 82f87352-ad20-4ca5-94e4-46ee04437fb5
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Weekday number'
+		dataType: int64
+		isHidden
+		lineageTag: e37e0c48-56cd-40b8-a22b-bfc0ad7f9e87
+		summarizeBy: none
+		sourceColumn: weekday_number
+
+	column Weekday
+		dataType: string
+		lineageTag: edf65b61-a01b-483f-a26a-ab247a4d7688
+		summarizeBy: none
+		sourceColumn: weekday
+		sortByColumn: 'Weekday number'
+
+	column 'Is weekend'
+		dataType: boolean
+		lineageTag: 12791fd6-c0f6-4a01-b991-c88379685291
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	column 'Is payday period'
+		dataType: boolean
+		lineageTag: e73c6f7e-05d0-4a66-b3d8-1297e00aeda0
+		summarizeBy: none
+		sourceColumn: is_payday_period
+
+	partition Dates = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(DataFolder & "\dates.parquet"))
+				in
+				    Source
+

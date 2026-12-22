@@ -23,10 +23,19 @@ in the three hours before the clone is used.
 
 All query results: [analysis/results.md](analysis/results.md)
 
+## The report
+
+![Fraud overview](docs/report-page-1.png)
+![Rule quality](docs/report-page-2.png)
+![Customer spending](docs/report-page-3.png)
+
+The clock, map, calendar and small charts are drawn by DAX measures (in the `Graphics` folder of the model), so the
+report needs no custom visuals. They respond to the filters like any other chart.
+
 ## How it works
 
 ```
-daily CSV files -> bronze (as received) -> silver (cleaned, tested) -> gold (flags, facts, dimensions) -> SQL analysis
+daily CSV files -> bronze (as received) -> silver (cleaned, tested) -> gold (flags, facts, dimensions) -> SQL analysis + Power BI
      Python              DuckDB                     dbt                          dbt
 ```
 
@@ -51,6 +60,7 @@ Each rule uses only information available at that moment, so it could run live.
 
 ## Limits
 
+- Planted fraud only starts on 21 June, so June looks quieter than the other months.
 - I planted the fraud patterns and also wrote the rules, so the scores are better than they would be on real data.
   To make it less easy, the data includes innocent look-alikes (gaming purchases, late-night payments, big
   planned purchases, trips) and one kind of fraud that no rule targets.
@@ -67,3 +77,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python run.py
 ```
+
+To open the report, open `powerbi/BankFraud.pbip` in Power BI Desktop. Under Transform data > Edit parameters, set
+`DataFolder` to the full path of this project's `data\powerbi` folder, then press Refresh. The report is saved as a
+Power BI Project, so the data model and DAX measures are readable text files in `powerbi/BankFraud.SemanticModel`.

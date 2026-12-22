@@ -1,0 +1,5 @@
+expression DataFolder = "C:\bank-transaction-pipeline\data\powerbi" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 436ed71a-0974-4add-a872-3c9acd4d3907
+
+	annotation PBI_ResultType = Text
+

@@ -1,0 +1,42 @@
+table Merchants
+	lineageTag: 51577dcd-6f77-41a7-b207-98d53bae2e5f
+
+	column 'Merchant ID'
+		dataType: string
+		isKey
+		lineageTag: 9622f512-56c2-4aa1-9d2f-96646edd2cf5
+		summarizeBy: none
+		sourceColumn: merchant_id
+
+	column Merchant
+		dataType: string
+		lineageTag: 9ab595cd-d978-4144-9dae-f459b869b69a
+		summarizeBy: none
+		sourceColumn: merchant_name
+
+	column Brand
+		dataType: string
+		lineageTag: a5c5f813-e91e-45ea-9a30-9013665c5874
+		summarizeBy: none
+		sourceColumn: brand
+
+	column Category
+		dataType: string
+		lineageTag: 0fa54506-8c6b-4a83-b3ae-79b4a44e48f7
+		summarizeBy: none
+		sourceColumn: category
+
+	column 'Merchant province'
+		dataType: string
+		lineageTag: a9382185-e028-4814-b251-39d607cef0e7
+		summarizeBy: none
+		sourceColumn: merchant_province
+
+	partition Merchants = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(DataFolder & "\merchants.parquet"))
+				in
+				    Source
+

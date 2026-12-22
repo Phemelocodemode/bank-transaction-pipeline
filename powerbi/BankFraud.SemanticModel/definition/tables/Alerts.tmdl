@@ -1,0 +1,102 @@
+table Alerts
+	lineageTag: 1921a9bc-2eb8-4031-afad-99940b588075
+
+	/// One per payment per rule, so a payment that breaks two rules counts twice
+	measure 'Alert count' = COUNTROWS(Alerts)
+		formatString: #,0
+		lineageTag: 2140340d-d3a8-41db-9b12-abc539480b46
+
+	/// Alerts that turned out to be fraud
+	measure 'Real fraud' = CALCULATE([Alert count], Alerts[Is fraud] = TRUE()) + 0
+		formatString: #,0
+		lineageTag: a02e7993-2583-4450-b133-d3f6eef95c0a
+
+	/// Alerts on innocent payments
+	measure 'False alarms' = CALCULATE([Alert count], Alerts[Is fraud] = FALSE()) + 0
+		formatString: #,0
+		lineageTag: b02cef36-bdcf-4b8c-ae79-6050f5497f7f
+
+	/// Share of a rule's alerts that were really fraud
+	measure 'Rule precision' = DIVIDE([Real fraud], [Alert count])
+		formatString: 0%
+		lineageTag: 4dada64a-da06-47e4-8ac3-619ebe7ad3a6
+
+	/// Fraud rands this rule flagged
+	measure 'Rule fraud caught' = CALCULATE(SUM(Alerts[Amount]), Alerts[Is fraud] = TRUE()) + 0
+		formatString: "R"#,0
+		lineageTag: 555acc80-dc6a-4a71-850e-df620962b751
+
+	measure 'Alerts per day' = DIVIDE([Alert count], COUNTROWS(Dates))
+		formatString: 0.0
+		lineageTag: e86bf7b6-5a21-49a0-830c-11363f145d7e
+
+	column 'Transaction ID'
+		dataType: string
+		lineageTag: aeaca610-0f20-44c1-be22-75786ae219d2
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+	column Rule
+		dataType: string
+		lineageTag: 10bf751e-ba13-4b20-bcef-43e70e1aa0cd
+		summarizeBy: none
+		sourceColumn: rule_name
+
+	column 'Alert date'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 488faf70-96c1-403a-ad59-3c40f72b4446
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Alert time'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: e280a7b6-7e06-4ca8-963c-bd4b5632b44c
+		summarizeBy: none
+		sourceColumn: transaction_ts
+
+	column 'Customer ID'
+		dataType: string
+		lineageTag: 7b05c625-ba79-4eca-814b-94ec17e45896
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column Channel
+		dataType: string
+		lineageTag: 45955249-619f-484d-ae6d-521a2e34c53c
+		summarizeBy: none
+		sourceColumn: channel
+
+	column Province
+		dataType: string
+		lineageTag: 8b4a0b40-3aff-4f74-b314-0a9a08f1da78
+		summarizeBy: none
+		sourceColumn: province
+
+	column Amount
+		dataType: double
+		formatString: "R"#,0
+		lineageTag: 067f70d0-774c-4785-8c89-081d4b222406
+		summarizeBy: sum
+		sourceColumn: amount
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Is fraud'
+		dataType: boolean
+		lineageTag: f9080bc0-b0e1-430c-b1e3-d64583fdf6aa
+		summarizeBy: none
+		sourceColumn: is_fraud
+
+	partition Alerts = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(DataFolder & "\alerts.parquet"))
+				in
+				    Source
+

@@ -1,0 +1,66 @@
+table Customers
+	lineageTag: 417836fe-dbbb-42da-a0b0-ab5111f19f4e
+
+	column 'Customer ID'
+		dataType: string
+		isKey
+		lineageTag: 1468f8c1-4c9b-4a9e-8592-7dc124158d07
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column 'Account type'
+		dataType: string
+		lineageTag: 84336853-a972-4e01-852f-32c336126f4c
+		summarizeBy: none
+		sourceColumn: account_type
+
+	column Segment
+		dataType: string
+		lineageTag: 4ba63d0a-094b-4071-acb8-c7bc371276da
+		summarizeBy: none
+		sourceColumn: segment
+
+	column Age
+		dataType: int64
+		lineageTag: fb64295d-09b6-4786-bbcf-bae9541a46bc
+		summarizeBy: none
+		sourceColumn: age
+
+	column 'Age band'
+		dataType: string
+		lineageTag: 5cf0973e-9a9b-4733-b819-730ece56e235
+		summarizeBy: none
+		sourceColumn: age_band
+
+	column 'Home province'
+		dataType: string
+		lineageTag: 221e5a83-4fc5-401a-b372-1f92b3798c7e
+		summarizeBy: none
+		sourceColumn: home_province
+
+	column 'Monthly income'
+		dataType: double
+		formatString: "R"#,0
+		lineageTag: cbc16ef8-b724-4e0e-8489-8e6b628199c7
+		summarizeBy: sum
+		sourceColumn: monthly_income
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Joined date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: c500c283-6780-47d0-9bb8-f03ca4e01e26
+		summarizeBy: none
+		sourceColumn: joined_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition Customers = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(DataFolder & "\customers.parquet"))
+				in
+				    Source
+
