@@ -47,6 +47,30 @@ daily CSV files -> bronze (as received) -> silver (cleaned, tested) -> gold (fla
 
 The tests include one that accounts for every row: rows in = clean + rejected + duplicates.
 
+## The same pipeline on Databricks
+
+`databricks/` holds a second version in PySpark, run as a four-step job on serverless compute (Free Edition).
+
+| Step | What happens |
+|---|---|
+| Bronze | Auto Loader reads the daily files into a Delta table and remembers which ones it has loaded |
+| Silver | The same cleaning, in PySpark |
+| Gold | The same four rules, using window functions and a self-join |
+| Checks | Stops the job if a row goes missing, or if any rule gives a different result from the dbt version |
+
+With the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/) installed and `python run.py` already run (it makes the data):
+
+```
+databricks auth login --host <your workspace address>
+databricks schemas create bank_bronze workspace
+databricks volumes create workspace bank_bronze raw MANAGED
+databricks volumes create workspace bank_bronze checkpoints MANAGED
+databricks fs cp -r data/raw dbfs:/Volumes/workspace/bank_bronze/raw
+cd databricks
+databricks bundle deploy
+databricks bundle run bank_pipeline
+```
+
 ## The fraud rules
 
 | Rule | Fires when |
