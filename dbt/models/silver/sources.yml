@@ -1,0 +1,5 @@
+version: 2
+sources:
+  - name: bronze
+    schema: bronze
+    tables: [{name: transactions}, {name: customers}, {name: accounts}, {name: merchants}, {name: fraud_reports}, {name: manifest}]
