@@ -1,0 +1,38 @@
+# Deploys the notebooks and the job to a Databricks workspace.
+#   databricks bundle deploy
+#   databricks bundle run bank_pipeline
+# The workspace address comes from your own login (databricks auth login), so it isn't stored here.
+bundle:
+  name: bank-transaction-pipeline
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to write to
+    default: workspace
+
+resources:
+  jobs:
+    bank_pipeline:
+      name: bank-transaction-pipeline
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      # No cluster settings: the tasks run on serverless compute.
+      tasks:
+        - task_key: bronze
+          notebook_task: {notebook_path: ./src/01_bronze.py}
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task: {notebook_path: ./src/02_silver.py}
+        - task_key: gold
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: ./src/03_gold.py}
+        - task_key: checks
+          depends_on: [{task_key: gold}]
+          notebook_task: {notebook_path: ./src/04_checks.py}
+
+targets:
+  dev:
+    default: true
+    mode: development
