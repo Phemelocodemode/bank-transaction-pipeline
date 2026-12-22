@@ -1,5 +1,7 @@
 # Bank transaction pipeline with fraud flags
 
+[![tests](https://github.com/Phemelocodemode/bank-transaction-pipeline/actions/workflows/tests.yml/badge.svg)](https://github.com/Phemelocodemode/bank-transaction-pipeline/actions/workflows/tests.yml)
+
 A data pipeline for a made-up South African bank. It takes six months of messy daily transaction files
 (about 720,000 rows), cleans them, flags suspicious payments, and measures how good the flags are.
 
@@ -46,6 +48,9 @@ daily CSV files -> bronze (as received) -> silver (cleaned, tested) -> gold (fla
 | Gold | `fct_transactions` with customer, merchant and date tables around it, plus `fct_fraud_flags` and `rule_performance`. |
 
 The tests include one that accounts for every row: rows in = clean + rejected + duplicates.
+
+GitHub Actions rebuilds everything from scratch on every push, runs the pipeline twice to prove no file loads
+twice, and fails if the results differ from the published ones.
 
 ## The same pipeline on Databricks
 
