@@ -1,0 +1,155 @@
+cultureInfo en-ZA
+
+	linguisticMetadata =
+			{
+			  "Version": "2.0.0",
+			  "Language": "en-US",
+			  "Entities": {
+			    "alerts.rule_precision": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Alerts",
+			          "ConceptualProperty": "Rule precision"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "alerts.rule_fraud_caught": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Alerts",
+			          "ConceptualProperty": "Rule fraud caught"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "transactions.fraud_caught": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Fraud caught"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Flagged": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "transactions.fraud_missed": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Fraud missed"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Missed": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "transactions.graphic_verdict": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Graphic: verdict"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Outcome": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "transactions.graphic_precision_bar": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Graphic: precision bar"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Alerts that were fraud": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "transactions.graphic_alerts_bar": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Graphic: alerts bar"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Alerts per day": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "transactions.graphic_caught_bar": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Transactions",
+			          "ConceptualProperty": "Graphic: caught bar"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Fraud rands caught": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json
+

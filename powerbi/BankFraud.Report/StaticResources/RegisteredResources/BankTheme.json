@@ -1,0 +1,94 @@
+{
+  "name": "BankTheme",
+  "dataColors": [
+    "#00A888",
+    "#E76624",
+    "#338CED",
+    "#D28E05",
+    "#E24D8B",
+    "#0AAC23",
+    "#9887EF",
+    "#EB6263"
+  ],
+  "background": "#131C2E",
+  "foreground": "#F2F5FA",
+  "foregroundNeutralSecondary": "#9FADC4",
+  "tableAccent": "#338CED",
+  "textClasses": {
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 11,
+      "color": "#F2F5FA"
+    },
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 10,
+      "color": "#9FADC4"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 22,
+      "color": "#F2F5FA"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#131C2E"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#22304A"
+              }
+            },
+            "radius": 10
+          }
+        ],
+        "visualHeader": [
+          {
+            "show": false
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#0B1220"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "outspace": [
+          {
+            "color": {
+              "solid": {
+                "color": "#0B1220"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    }
+  },
+  "foregroundNeutralTertiary": "#9FADC4",
+  "backgroundLight": "#22304A",
+  "backgroundNeutral": "#33435F"
+}

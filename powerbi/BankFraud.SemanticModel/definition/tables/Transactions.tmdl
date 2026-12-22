@@ -1,0 +1,328 @@
+table Transactions
+	lineageTag: 5e2018a2-f703-45a1-b393-523f4e4e9ed0
+
+	/// Everything that left customers' accounts, declined payments excluded
+	measure 'Money out' = CALCULATE(SUM(Transactions[Amount]), Transactions[Direction] = "DEBIT", Transactions[Status] = "APPROVED")
+		formatString: "R"#,0
+		lineageTag: c9ce0149-cc46-4e4c-a82f-0861c14d186e
+
+	/// Card purchases, in store and online
+	measure 'Card spend' = CALCULATE([Money out], Transactions[Channel] IN {"POS", "ONLINE"})
+		formatString: "R"#,0
+		lineageTag: 0ffecc8e-b4b5-4b33-898c-aebc901def91
+
+	measure 'Card spend per day' = DIVIDE([Card spend], COUNTROWS(Dates))
+		formatString: "R"#,0
+		lineageTag: 8a982ceb-d74b-412b-a27f-1a0b6e2c6165
+
+	/// Rands in payments customers later reported as fraud
+	measure 'Fraud amount' = CALCULATE(SUM(Transactions[Amount]), Transactions[Is fraud] = TRUE())
+		formatString: "R"#,0
+		lineageTag: 3798ca72-f2de-4df0-82ad-ec9eb150da78
+
+	/// Fraud rands that at least one rule flagged
+	measure 'Fraud caught' = CALCULATE([Fraud amount], Transactions[Is flagged] = TRUE())
+		formatString: "R"#,0
+		lineageTag: 2504b8bc-2510-4c54-9831-ece20ced98ab
+
+	/// Fraud rands no rule flagged
+	measure 'Fraud missed' = [Fraud amount] - [Fraud caught]
+		formatString: "R"#,0
+		lineageTag: 57b4994b-c9d5-4e2a-9347-1809f5aaac9a
+
+	/// Share of stolen rands the rules flagged (recall, by value)
+	measure 'Fraud caught %' = DIVIDE([Fraud caught], [Fraud amount])
+		formatString: 0%
+		lineageTag: 4c046d6e-fbec-45c6-9e7a-7203faff82b3
+
+	measure 'Fraud payments' = CALCULATE(COUNTROWS(Transactions), Transactions[Is fraud] = TRUE())
+		formatString: #,0
+		lineageTag: 03e87408-6555-4c7e-a86a-3ed9e1645594
+
+	/// Payments flagged by one or more rules, each counted once
+	measure 'Flagged payments' = CALCULATE(COUNTROWS(Transactions), Transactions[Is flagged] = TRUE())
+		formatString: #,0
+		lineageTag: 2bc45fe7-a675-4cea-ae70-1c0147eecbdc
+
+	measure 'Flagged per day' = DIVIDE([Flagged payments], COUNTROWS(Dates))
+		formatString: 0.0
+		lineageTag: a19cde8a-36e9-4e47-abe1-0df60785c2ba
+
+	/// Precision: of everything flagged, how much was really fraud
+	measure 'Flagged that were fraud %' = DIVIDE(CALCULATE([Flagged payments], Transactions[Is fraud] = TRUE()), [Flagged payments])
+		formatString: 0%
+		lineageTag: af09b488-4462-4886-a923-2899852e03d9
+
+	measure 'Graphic: headline' =
+			VAR _types = FILTER(ADDCOLUMNS(VALUES(Transactions[Fraud type]), "@p", [Fraud caught %], "@a", [Fraud amount]), [@a] > 0)
+			VAR _low = TOPN(1, _types, [@p], ASC, Transactions[Fraud type], ASC)
+			VAR _worst = MAXX(_low, Transactions[Fraud type])
+			VAR _wp = MAXX(_low, [@p]) + 0
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='402' height='150' viewBox='0 0 402 150'>" & "<text x='18' y='44' font-family='Segoe UI Semibold' font-size='25' fill='#F2F5FA'>" & "R" & FORMAT([Fraud amount] / 1000000, "0.0", "en-US") & "M" & " was stolen.</text><text x='18' y='76' font-family='Segoe UI Semibold' font-size='25' fill='#F2F5FA'>We flagged <tspan fill='#1FC7A5'>" & "R" & FORMAT([Fraud caught] / 1000000, "0.0", "en-US") & "M" & "</tspan>.</text><text x='18' y='106' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Worst gap: " & LOWER(_worst) & ",</text><text x='18' y='124' font-family='Segoe UI' font-size='13' fill='#9FADC4'>only " & FORMAT(_wp, "0%", "en-US") & " of the money flagged</text>"
+			 & "<g transform='translate(330,75) rotate(-90)'><circle r='48' fill='none' stroke='#33435F' stroke-width='12'/><circle r='48' fill='none' stroke='#00A888' stroke-width='12' stroke-linecap='round' pathLength='100' stroke-dasharray='" & INT([Fraud caught %] * 100) & " 100'><animate attributeName='stroke-dasharray' from='0 100' to='" & INT([Fraud caught %] * 100) & " 100' dur='1s'/></circle></g><text x='330' y='82' text-anchor='middle' font-family='Segoe UI Semibold' font-size='24' fill='#F2F5FA'>" & FORMAT([Fraud caught %], "0%", "en-US") & "</text><text x='330' y='97' text-anchor='middle' font-family='Segoe UI' font-size='10' fill='#9FADC4'>flagged</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: a28488ad-9148-4fa9-b1a0-cfe8eec8518f
+		dataCategory: ImageUrl
+
+	measure 'Graphic: missed' =
+			VAR _sel = VALUES(Dates[Month start])
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(VALUES(Dates[Month start]), ALL(Dates)),
+			    "@v", VAR _d = Dates[Month start] RETURN CALCULATE([Fraud missed], ALL(Dates), Dates[Month start] = _d) + 0,
+			    "@i", DATEDIFF(DATE(2026, 6, 1), Dates[Month start], MONTH))
+			VAR _max = MAXX(_t, [@v])
+			VAR _bars = CONCATENATEX(_t,
+			    VAR _h = INT(DIVIDE([@v], _max) * 58) + 2
+			    RETURN "<rect x='" & (112 + [@i] * 16) & "' y='" & (126 - _h) & "' width='11' height='" & _h & "' rx='2' fill='#E76624'" & IF(Dates[Month start] IN _sel, "", " fill-opacity='0.3'") & "/>"
+			    & "<text x='" & (117 + [@i] * 16) & "' y='140' text-anchor='middle' font-family='Segoe UI' font-size='9' fill='#9FADC4'>" & LEFT(FORMAT(Dates[Month start], "MMM", "en-US"), 1) & "</text>", "", Dates[Month start])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='150' viewBox='0 0 220 150'>" & "<text x='16' y='28' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Got past every rule</text><text x='16' y='80' font-family='Segoe UI Semibold' font-size='34' fill='#F2F5FA'>" & "R" & FORMAT([Fraud missed] / 1000000, "0.0", "en-US") & "M" & "</text><text x='16' y='104' font-family='Segoe UI' font-size='11' fill='#9FADC4'>by month</text>" & _bars & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 3294787a-90f2-4a29-87d8-b74326d77d52
+		dataCategory: ImageUrl
+
+	measure 'Graphic: per day' =
+			VAR _sel = VALUES(Dates[Month start])
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(VALUES(Dates[Month start]), ALL(Dates)),
+			    "@v", VAR _d = Dates[Month start] RETURN CALCULATE([Flagged per day], ALL(Dates), Dates[Month start] = _d) + 0,
+			    "@i", DATEDIFF(DATE(2026, 6, 1), Dates[Month start], MONTH))
+			VAR _max = MAXX(_t, [@v])
+			VAR _bars = CONCATENATEX(_t,
+			    VAR _h = INT(DIVIDE([@v], _max) * 58) + 2
+			    RETURN "<rect x='" & (112 + [@i] * 16) & "' y='" & (126 - _h) & "' width='11' height='" & _h & "' rx='2' fill='#338CED'" & IF(Dates[Month start] IN _sel, "", " fill-opacity='0.3'") & "/>"
+			    & "<text x='" & (117 + [@i] * 16) & "' y='140' text-anchor='middle' font-family='Segoe UI' font-size='9' fill='#9FADC4'>" & LEFT(FORMAT(Dates[Month start], "MMM", "en-US"), 1) & "</text>", "", Dates[Month start])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='150' viewBox='0 0 220 150'>" & "<text x='16' y='28' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Payments flagged a day</text><text x='16' y='80' font-family='Segoe UI Semibold' font-size='34' fill='#F2F5FA'>" & FORMAT([Flagged per day], "0.0", "en-US") & "</text><text x='16' y='104' font-family='Segoe UI' font-size='11' fill='#9FADC4'>by month</text>" & _bars & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 2cfa8c4f-e5b5-4027-9e8b-76dd6a072c0b
+		dataCategory: ImageUrl
+
+	measure 'Graphic: precision' =
+			VAR _sel = VALUES(Dates[Month start])
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(VALUES(Dates[Month start]), ALL(Dates)),
+			    "@v", VAR _d = Dates[Month start] RETURN CALCULATE([Flagged that were fraud %], ALL(Dates), Dates[Month start] = _d) + 0,
+			    "@i", DATEDIFF(DATE(2026, 6, 1), Dates[Month start], MONTH))
+			VAR _max = MAXX(_t, [@v])
+			VAR _bars = CONCATENATEX(_t,
+			    VAR _h = INT(DIVIDE([@v], _max) * 58) + 2
+			    RETURN "<rect x='" & (112 + [@i] * 16) & "' y='" & (126 - _h) & "' width='11' height='" & _h & "' rx='2' fill='#00A888'" & IF(Dates[Month start] IN _sel, "", " fill-opacity='0.3'") & "/>"
+			    & "<text x='" & (117 + [@i] * 16) & "' y='140' text-anchor='middle' font-family='Segoe UI' font-size='9' fill='#9FADC4'>" & LEFT(FORMAT(Dates[Month start], "MMM", "en-US"), 1) & "</text>", "", Dates[Month start])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='150' viewBox='0 0 220 150'>" & "<text x='16' y='28' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Flags that were fraud</text><text x='16' y='80' font-family='Segoe UI Semibold' font-size='34' fill='#F2F5FA'>" & FORMAT([Flagged that were fraud %], "0%", "en-US") & "</text><text x='16' y='104' font-family='Segoe UI' font-size='11' fill='#9FADC4'>by month</text>" & _bars & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 9ee475d9-d574-4515-8f2f-2645445dc3f1
+		dataCategory: ImageUrl
+
+	measure 'Graphic: spend' =
+			VAR _sel = VALUES(Dates[Month start])
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(VALUES(Dates[Month start]), ALL(Dates)),
+			    "@v", VAR _d = Dates[Month start] RETURN CALCULATE([Card spend], ALL(Dates), Dates[Month start] = _d) + 0,
+			    "@i", DATEDIFF(DATE(2026, 6, 1), Dates[Month start], MONTH))
+			VAR _max = MAXX(_t, [@v])
+			VAR _bars = CONCATENATEX(_t,
+			    VAR _h = INT(DIVIDE([@v], _max) * 58) + 2
+			    RETURN "<rect x='" & (112 + [@i] * 16) & "' y='" & (126 - _h) & "' width='11' height='" & _h & "' rx='2' fill='#338CED'" & IF(Dates[Month start] IN _sel, "", " fill-opacity='0.3'") & "/>"
+			    & "<text x='" & (117 + [@i] * 16) & "' y='140' text-anchor='middle' font-family='Segoe UI' font-size='9' fill='#9FADC4'>" & LEFT(FORMAT(Dates[Month start], "MMM", "en-US"), 1) & "</text>", "", Dates[Month start])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='150' viewBox='0 0 220 150'>" & "<text x='16' y='28' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Card spend</text><text x='16' y='80' font-family='Segoe UI Semibold' font-size='29' fill='#F2F5FA'>" & "R" & FORMAT([Card spend] / 1000000, "0", "en-US") & "M" & "</text><text x='16' y='104' font-family='Segoe UI' font-size='11' fill='#9FADC4'>by month</text>" & _bars & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 8d505921-21f4-40a7-9a0a-bb85b7f66f88
+		dataCategory: ImageUrl
+
+	measure 'Graphic: spend per day' =
+			VAR _sel = VALUES(Dates[Month start])
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(VALUES(Dates[Month start]), ALL(Dates)),
+			    "@v", VAR _d = Dates[Month start] RETURN CALCULATE([Card spend per day], ALL(Dates), Dates[Month start] = _d) + 0,
+			    "@i", DATEDIFF(DATE(2026, 6, 1), Dates[Month start], MONTH))
+			VAR _max = MAXX(_t, [@v])
+			VAR _bars = CONCATENATEX(_t,
+			    VAR _h = INT(DIVIDE([@v], _max) * 58) + 2
+			    RETURN "<rect x='" & (112 + [@i] * 16) & "' y='" & (126 - _h) & "' width='11' height='" & _h & "' rx='2' fill='#338CED'" & IF(Dates[Month start] IN _sel, "", " fill-opacity='0.3'") & "/>"
+			    & "<text x='" & (117 + [@i] * 16) & "' y='140' text-anchor='middle' font-family='Segoe UI' font-size='9' fill='#9FADC4'>" & LEFT(FORMAT(Dates[Month start], "MMM", "en-US"), 1) & "</text>", "", Dates[Month start])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='150' viewBox='0 0 220 150'>" & "<text x='16' y='28' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Card spend a day</text><text x='16' y='80' font-family='Segoe UI Semibold' font-size='34' fill='#F2F5FA'>" & "R" & FORMAT([Card spend per day] / 1000000, "0.0", "en-US") & "M" & "</text><text x='16' y='104' font-family='Segoe UI' font-size='11' fill='#9FADC4'>by month</text>" & _bars & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 1edd61a5-2529-4db9-b42d-40e28c8120cc
+		dataCategory: ImageUrl
+
+	measure 'Graphic: fraud clock' =
+			VAR _t = ADDCOLUMNS(GENERATESERIES(0, 23), "@v", VAR _h = [Value] RETURN CALCULATE([Fraud amount], Transactions[Hour] = _h) + 0)
+			VAR _max = MAXX(_t, [@v])
+			VAR _peak = MAXX(TOPN(1, _t, [@v], DESC, [Value], ASC), [Value])
+			VAR _night = DIVIDE(SUMX(FILTER(_t, [Value] < 5), [@v]), SUMX(_t, [@v])) + 0
+			VAR _bars = CONCATENATEX(_t, VAR _len = INT(DIVIDE([@v], _max) * 74) + 3
+			    RETURN "<rect x='-6' y='" & (-60 - _len) & "' width='12' height='" & _len & "' rx='3' transform='rotate(" & ([Value] * 15 + 7) & ")' fill='" & IF([Value] < 5, "#338CED", "#4A5D80") & "'/>", "")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='330' height='462' viewBox='0 0 330 462'>" & "<text x='16' y='28' font-family='Segoe UI Semibold' font-size='15' fill='#F2F5FA'>The fraud clock</text><text x='16' y='48' font-family='Segoe UI' font-size='12' fill='#9FADC4'>Rands stolen by hour of the day</text><g transform='translate(165,232)'><circle r='56' fill='none' stroke='#22304A'/><circle r='136' fill='none' stroke='#22304A' stroke-dasharray='2 5'/>" & _bars & "<text y='4' text-anchor='middle' font-family='Segoe UI Semibold' font-size='30' fill='#F2F5FA'>" & FORMAT(_night, "0%", "en-US") & "</text><text y='22' text-anchor='middle' font-family='Segoe UI' font-size='11' fill='#9FADC4'>00:00 to 05:00</text>"
+			 & "<text y='-144' text-anchor='middle' font-family='Segoe UI' font-size='12' fill='#9FADC4'>00</text><text x='151' y='4' text-anchor='middle' font-family='Segoe UI' font-size='12' fill='#9FADC4'>06</text><text y='153' text-anchor='middle' font-family='Segoe UI' font-size='12' fill='#9FADC4'>12</text><text x='-151' y='4' text-anchor='middle' font-family='Segoe UI' font-size='12' fill='#9FADC4'>18</text></g><text x='165' y='420' text-anchor='middle' font-family='Segoe UI' font-size='13' fill='#F2F5FA'>" & FORMAT(_night, "0%", "en-US") & " of stolen rands leave while</text><text x='165' y='438' text-anchor='middle' font-family='Segoe UI' font-size='13' fill='#F2F5FA'>customers sleep. Peak hour: " & FORMAT(_peak, "00") & ":00</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 45be2c82-cfa1-4baa-b90f-cfafce9e3140
+		dataCategory: ImageUrl
+
+	measure 'Graphic: province map' =
+			VAR _grid = DATATABLE("p", STRING, "c", STRING, "x", INTEGER, "y", INTEGER, {
+			    {"Limpopo", "LP", 2, 0}, {"North West", "NW", 1, 1}, {"Gauteng", "GP", 2, 1}, {"Mpumalanga", "MP", 3, 1}, {"Northern Cape", "NC", 0, 2},
+			    {"Free State", "FS", 1, 2}, {"KwaZulu-Natal", "KZN", 2, 2}, {"Western Cape", "WC", 0, 3}, {"Eastern Cape", "EC", 1, 3}})
+			VAR _t = ADDCOLUMNS(_grid, "@v", VAR _p = [p] RETURN CALCULATE([Fraud amount], Transactions[Province] = _p) + 0)
+			VAR _max = MAXX(_t, [@v])
+			VAR _top = MAXX(TOPN(1, _t, [@v], DESC, [p], ASC), [p])
+			VAR _tiles = CONCATENATEX(_t, "<g transform='translate(" & (18 + [x] * 75) & "," & (76 + [y] * 78) & ")'><rect width='69' height='72' rx='8' fill='#1B2740'/><rect width='69' height='72' rx='8' fill='#2370CD' fill-opacity='0." & FORMAT(INT(DIVIDE([@v], _max) * 90) + 5, "00") & "'/><text x='34' y='34' text-anchor='middle' font-family='Segoe UI Semibold' font-size='17' fill='#F2F5FA'>" & [c] & "</text><text x='34' y='54' text-anchor='middle' font-family='Segoe UI' font-size='12' fill='#F2F5FA'>R" & FORMAT([@v] / 1000, "#,0", "en-US") & "k</text></g>", "")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='330' height='462' viewBox='0 0 330 462'>" & "<text x='16' y='28' font-family='Segoe UI Semibold' font-size='15' fill='#F2F5FA'>Where it was taken</text><text x='16' y='48' font-family='Segoe UI' font-size='12' fill='#9FADC4'>Fraud by province. Brighter means more rands</text>" & _tiles & "<text x='165' y='420' text-anchor='middle' font-family='Segoe UI' font-size='13' fill='#F2F5FA'>" & _top & " leads with</text><text x='165' y='438' text-anchor='middle' font-family='Segoe UI' font-size='13' fill='#F2F5FA'>" & FORMAT(DIVIDE(_max, SUMX(_t, [@v])), "0%", "en-US") & " of all stolen rands</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 720c75b2-8a45-4183-805f-c307322ba433
+		dataCategory: ImageUrl
+
+	measure 'Graphic: spending calendar' =
+			VAR _t = ADDCOLUMNS(VALUES(Dates[Date]), "@v", [Card spend] + 0, "@w", INT(DATEDIFF(DATE(2026, 6, 1), Dates[Date], DAY) / 7), "@r", WEEKDAY(Dates[Date], 2) - 1)
+			VAR _max = MAXX(_t, [@v])
+			VAR _td = MAXX(TOPN(1, _t, [@v], DESC, Dates[Date], ASC), Dates[Date])
+			VAR _tw = INT(DATEDIFF(DATE(2026, 6, 1), _td, DAY) / 7)
+			VAR _tr = WEEKDAY(_td, 2) - 1
+			VAR _cap = MAXX(FILTER(_t, Dates[Date] <> _td), [@v])
+			VAR _days = CONCATENATEX(_t, "<rect x='" & (52 + [@w] * 38) & "' y='" & (80 + [@r] * 24) & "' width='34' height='21' rx='4' fill-opacity='0." & FORMAT(MIN(99, INT(DIVIDE([@v], _cap) ^ 2 * 88) + 8), "00") & "'/>", "")
+			VAR _months = CONCATENATEX(VALUES(Dates[Month start]), "<text x='" & (52 + INT((DATEDIFF(DATE(2026, 6, 1), Dates[Month start], DAY) + 6) / 7) * 38) & "' y='72'>" & FORMAT(Dates[Month start], "MMMM", "en-US") & "</text>", "")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1098' height='262' viewBox='0 0 1098 262'>" & "<text x='16' y='28' font-family='Segoe UI Semibold' font-size='15' fill='#F2F5FA'>Six months of card spending, day by day</text><text x='16' y='48' font-family='Segoe UI' font-size='12' fill='#9FADC4'>Each square is a day. Brighter means more spent. Spending lights up around every month-end payday</text><g font-family='Segoe UI' font-size='11' fill='#9FADC4'><text x='16' y='96'>Mon</text><text x='16' y='144'>Wed</text><text x='16' y='192'>Fri</text><text x='16' y='240'>Sun</text>" & _months & "</g><g fill='#338CED'>" & _days & "</g><rect x='" & (52 + _tw * 38 - 2) & "' y='" & (80 + _tr * 24 - 2) & "' width='38' height='25' rx='5' fill='none' stroke='#F2F5FA' stroke-width='2'/><text x='1082' y='28' text-anchor='end' font-family='Segoe UI Semibold' font-size='15' fill='#F2F5FA'>" & "R" & FORMAT(_max / 1000000, "0.0", "en-US") & "M" & " on " & FORMAT(_td, "d MMMM", "en-US") & IF(_td = DATE(2026, 11, 27), ", Black Friday", "") & "</text><text x='1082' y='48' text-anchor='end' font-family='Segoe UI' font-size='12' fill='#9FADC4'>Biggest day, " & FORMAT(DIVIDE(_max, AVERAGEX(_t, [@v])), "0.0", "en-US") & " times the average</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 235be1c4-2926-4939-bb54-0427475acc75
+		dataCategory: ImageUrl
+
+	measure 'Graphic: rules headline' =
+			VAR _t = ADDCOLUMNS(VALUES(Alerts[Rule]), "@f", [False alarms])
+			VAR _top = TOPN(1, _t, [@f], DESC, Alerts[Rule], ASC)
+			VAR _rule = MAXX(_top, Alerts[Rule])
+			VAR _share = DIVIDE(MAXX(_top, [@f]), SUMX(_t, [@f])) + 0
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1098' height='64' viewBox='0 0 1098 64'>" & "<text x='16' y='28' font-family='Segoe UI Semibold' font-size='20' fill='#F2F5FA'>One rule makes <tspan fill='#FF8A4C'>" & FORMAT(_share, "0%", "en-US") & "</tspan> of the false alarms: " & LOWER(_rule) & ".</text><text x='16' y='50' font-family='Segoe UI' font-size='13' fill='#9FADC4'>Suggested use: let the precise rules block payments, and send this one to a slower review queue.</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: a22993e6-167f-4679-b3a6-6a641d18fc0c
+		dataCategory: ImageUrl
+
+	measure 'Graphic: precision bar' =
+			VAR _v = [Rule precision]
+			VAR _m = 1
+			VAR _w = INT(DIVIDE(_v, _m) * 140) + 2
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='210' height='30' viewBox='0 0 210 30'><rect y='9' width='142' height='12' rx='3' fill='#33435F' fill-opacity='0.45'/><rect y='9' width='" & _w & "' height='12' rx='3' fill='#00A888'/><text x='150' y='20' font-family='Segoe UI' font-size='14' fill='#F2F5FA'>" & FORMAT(_v, "0%", "en-US") & "</text></svg>"
+			RETURN IF(HASONEVALUE(Alerts[Rule]), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23"))
+		displayFolder: Graphics
+		lineageTag: ba827689-e8b3-4df2-a51e-e8129d2f4d6b
+		dataCategory: ImageUrl
+
+	measure 'Graphic: alerts bar' =
+			VAR _v = [Alerts per day]
+			VAR _m = MAXX(ALLSELECTED(Alerts[Rule]), [Alerts per day])
+			VAR _w = INT(DIVIDE(_v, _m) * 140) + 2
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='210' height='30' viewBox='0 0 210 30'><rect y='9' width='142' height='12' rx='3' fill='#33435F' fill-opacity='0.45'/><rect y='9' width='" & _w & "' height='12' rx='3' fill='#338CED'/><text x='150' y='20' font-family='Segoe UI' font-size='14' fill='#F2F5FA'>" & FORMAT(_v, "0.0", "en-US") & "</text></svg>"
+			RETURN IF(HASONEVALUE(Alerts[Rule]), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23"))
+		displayFolder: Graphics
+		lineageTag: 1acf2c04-35a8-444f-8b41-5ea5c06c3535
+		dataCategory: ImageUrl
+
+	measure 'Graphic: caught bar' =
+			VAR _v = [Rule fraud caught]
+			VAR _m = MAXX(ALLSELECTED(Alerts[Rule]), [Rule fraud caught])
+			VAR _w = INT(DIVIDE(_v, _m) * 140) + 2
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='210' height='30' viewBox='0 0 210 30'><rect y='9' width='142' height='12' rx='3' fill='#33435F' fill-opacity='0.45'/><rect y='9' width='" & _w & "' height='12' rx='3' fill='#00A888'/><text x='150' y='20' font-family='Segoe UI' font-size='14' fill='#F2F5FA'>" & "R" & FORMAT(_v / 1000000, "0.00", "en-US") & "M" & "</text></svg>"
+			RETURN IF(HASONEVALUE(Alerts[Rule]), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23"))
+		displayFolder: Graphics
+		lineageTag: b9256b1a-2b38-4b86-b88a-3c334239f1a4
+		dataCategory: ImageUrl
+
+	measure 'Graphic: verdict' =
+			VAR _f = SELECTEDVALUE(Alerts[Is fraud])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='110' height='30' viewBox='0 0 110 30'><rect x='1' y='4' width='104' height='22' rx='11' fill='" & IF(_f, "#00A888", "#E76624") & "' fill-opacity='0.25'/><circle cx='15' cy='15' r='4' fill='" & IF(_f, "#1FC7A5", "#FF8A4C") & "'/><text x='26' y='20' font-family='Segoe UI' font-size='13' fill='#F2F5FA'>" & IF(_f, "Real fraud", "False alarm") & "</text></svg>"
+			RETURN IF(HASONEVALUE(Alerts[Transaction ID]), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23"))
+		displayFolder: Graphics
+		lineageTag: b48e8a06-f65e-4863-aa1b-d91f2212a87b
+		dataCategory: ImageUrl
+
+	column 'Transaction date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 2382733b-df96-4ca6-8f7e-348ca315f657
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Hour
+		dataType: int64
+		lineageTag: cc6b6c7c-31fd-4852-90ad-d6cf97bf890a
+		summarizeBy: none
+		sourceColumn: transaction_hour
+
+	column 'Customer ID'
+		dataType: string
+		isHidden
+		lineageTag: 1dbe7709-cd1e-44e5-9915-f72d4f3b2fd9
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column 'Merchant ID'
+		dataType: string
+		isHidden
+		lineageTag: 59872f4f-5b0d-4e5b-8f26-6a60452f1f4f
+		summarizeBy: none
+		sourceColumn: merchant_id
+
+	column Channel
+		dataType: string
+		lineageTag: 7712587a-d086-4bc1-a560-1e93ed340e44
+		summarizeBy: none
+		sourceColumn: channel
+
+	column Direction
+		dataType: string
+		lineageTag: 49ed713e-a504-42d7-b7b5-2277639e8e9a
+		summarizeBy: none
+		sourceColumn: direction
+
+	column Status
+		dataType: string
+		lineageTag: d20e68e3-47f2-44e7-b161-3ec21400bc60
+		summarizeBy: none
+		sourceColumn: status
+
+	column Province
+		dataType: string
+		lineageTag: 54c5dc10-315c-4cb9-b8e6-675d2142aab5
+		summarizeBy: none
+		sourceColumn: province
+
+	column Amount
+		dataType: double
+		isHidden
+		formatString: "R"#,0
+		lineageTag: 67fcf8e6-7036-42fd-a7f8-e2c52b25745d
+		summarizeBy: sum
+		sourceColumn: amount
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Is flagged'
+		dataType: boolean
+		lineageTag: c9b9155e-6157-422c-8d6a-952c7a87fe9f
+		summarizeBy: none
+		sourceColumn: is_flagged
+
+	column 'Is fraud'
+		dataType: boolean
+		lineageTag: e0932ced-1101-4ae7-8de7-5ef896bf359a
+		summarizeBy: none
+		sourceColumn: is_fraud
+
+	column 'Fraud type'
+		dataType: string
+		lineageTag: 7da4a5aa-9a0f-4363-a030-5970f00c7a63
+		summarizeBy: none
+		sourceColumn: fraud_type
+
+	partition Transactions = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(DataFolder & "\transactions.parquet"))
+				in
+				    Source
+

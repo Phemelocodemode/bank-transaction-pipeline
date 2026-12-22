@@ -1,0 +1,20 @@
+relationship Transactions_Dates
+	fromColumn: Transactions.'Transaction date'
+	toColumn: Dates.Date
+
+relationship Transactions_Customers
+	fromColumn: Transactions.'Customer ID'
+	toColumn: Customers.'Customer ID'
+
+relationship Transactions_Merchants
+	fromColumn: Transactions.'Merchant ID'
+	toColumn: Merchants.'Merchant ID'
+
+relationship Alerts_Dates
+	fromColumn: Alerts.'Alert date'
+	toColumn: Dates.Date
+
+relationship Alerts_Customers
+	fromColumn: Alerts.'Customer ID'
+	toColumn: Customers.'Customer ID'
+
