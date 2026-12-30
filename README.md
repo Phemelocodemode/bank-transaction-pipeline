@@ -6,7 +6,7 @@ A data pipeline for a made-up South African bank. It takes six months of messy d
 (about 720,000 rows), cleans them, flags suspicious payments, and measures how good the flags are.
 
 **The data is synthetic.** `pipeline/generate.py` invents every customer, merchant and transaction. No real
-bank, shop or person is involved. Built with AI assistance (Claude Code).
+bank, shop or person is involved.
 
 ## The main finding
 
